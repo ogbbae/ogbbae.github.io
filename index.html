@@ -3,92 +3,171 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Firebase Auth: Google & GitHub</title>
+  <title>Firebase App</title>
   <style>
-    body { font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; background-color: #f4f4f9; }
-    button { margin: 10px; padding: 12px 24px; font-size: 16px; border: none; border-radius: 5px; cursor: pointer; color: white; transition: background 0.3s; }
-    #google-btn { background-color: #4285F4; }
-    #google-btn:hover { background-color: #357ae8; }
-    #github-btn { background-color: #333; }
-    #github-btn:hover { background-color: #444; }
-    #user-info { margin-top: 20px; font-weight: bold; }
+    body { font-family: sans-serif; background: linear-gradient(135deg, #667eea, #764ba2); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; color: #fff; }
+    .card { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 15px; padding: 25px; box-shadow: 0 8px 32px rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.2); width: 320px; text-align: center; }
+    input { width: calc(100% - 24px); padding: 10px; margin: 6px 0; border: none; border-radius: 8px; background: rgba(255,255,255,0.15); color: #fff; outline: none; }
+    button { width: 100%; padding: 10px; margin: 5px 0; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; color: #fff; transition: 0.2s; }
+    button:hover { filter: brightness(1.1); }
+    #show-login-btn { background: #10b981; }
+    #show-reg-btn { background: #8b5cf6; }
+    #google-btn { background: #4285F4; }
+    #github-btn { background: #1f2937; }
+    #db-write-btn { background: #ff4757; }
+    #logout-btn { background: rgba(255,71,87,0.3); border: 1px solid #ff4757; }
+    #back-btn { background: rgba(255,255,255,0.15); }
+    #notes-container { margin-top: 15px; max-height: 200px; overflow-y: auto; }
+    .note { background: rgba(255,255,255,0.2); padding: 10px; margin-bottom: 8px; border-radius: 8px; text-align: left; border-left: 4px solid #ff4757; }
   </style>
 </head>
 <body>
- <div id="db-section" >
-    <input type="text" id="db-input" placeholder="Напиши что-нибудь...">
-    <button id="db-write-btn">Сохранить в БД</button>
-    <p id="db-display" style="color: white; font-weight: bold; margin-top: 15px; text-shadow: 1px 1px 5px rgba(0,0,0,0.3);"></p>
+  <div class="card">
+    <h2 id="card-title">Вход в приложение</h2>
+    <div id="main-menu">
+      <button id="google-btn">Войти через Google</button>
+      <button id="github-btn">Войти через GitHub</button>
+      <div style="margin: 8px 0; font-size: 12px; opacity: 0.8;">или</div>
+      <button id="show-login-btn">Войти через Почту</button>
+      <button id="show-reg-btn">Зарегистрироваться</button>
+    </div>
+    <div id="email-form" style="display: none;">
+      <input type="email" id="email-input" placeholder="Email">
+      <input type="password" id="password-input" placeholder="Пароль">
+      <button id="submit-btn" style="background: #10b981;">Продолжить</button>
+      <button id="back-btn">Назад</button>
+    </div>
+    <div id="user-info" style="margin-top: 10px; font-weight: bold;"></div>
+    <button id="logout-btn" style="display: none; margin-top: 8px;">Выйти</button>
+    <div id="db-section" style="display: none; margin-top: 15px;">
+      <input type="text" id="db-input" placeholder="Новая заметка...">
+      <button id="db-write-btn">Сохранить</button>
+      <div id="notes-container"></div>
+    </div>
   </div>
-
-  
-  <h2>Вход в приложение</h2>
-  <button id="google-btn">Войти через Google</button>
-  <button id="github-btn">Войти через GitHub</button>
-  <div id="user-info"></div>
-
   <script type="module">
-    // Импортируем нужные функции из Firebase SDK
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getAuth, signInWithPopup, GoogleAuthProvider, GithubAuthProvider } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-  const dbWriteBtn = document.getElementById("db-write-btn");
-    // Конфигурация вашего проекта ogbbae
-  const firebaseConfig = {
-    apiKey: "AIzaSyAp6yezPNM4rb03aHMcGN-NfU1qJr_5vzs",
-    authDomain: "ogbbae.firebaseapp.com",
-    databaseURL: "https://ogbbae-default-rtdb.firebaseio.com",
-    projectId: "ogbbae",
-    storageBucket: "ogbbae.firebasestorage.app",
-    messagingSenderId: "27338517722",
-    appId: "1:27338517722:web:1d6e52eff99676cacfc9e3",
-    measurementId: "G-YYTFDZV42K"
-  };
+    import { getAuth, signInWithPopup, GoogleAuthProvider, GithubAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getDatabase, ref, push, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js";
 
-    // Инициализация Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyAp6yezPNM4rb03aHMcGN-NfU1qJr_5vzs",
+      authDomain: "ogbbae.firebaseapp.com",
+      databaseURL: "https://ogbbae-default-rtdb.firebaseio.com",
+      projectId: "ogbbae",
+      storageBucket: "ogbbae.firebasestorage.app",
+      messagingSenderId: "27338517722",
+      appId: "1:27338517722:web:1d6e52eff99676cacfc9e3",
+      measurementId: "G-YYTFDZV42K"
+    };
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
-    const userInfoDiv = document.getElementById('user-info');
+    const db = getDatabase(app);
+    const messaging = getMessaging(app);
 
-    // Авторизация через Google
-    document.getElementById('google-btn').addEventListener('click', () => {
-      const provider = new GoogleAuthProvider();
-      signInWithPopup(auth, provider)
-        .then((result) => {
-          const user = result.user;
-          userInfoDiv.textContent = `Привет, ${user.displayName} (Google)!`;
-          console.log("Успешный вход:", user);
-        })
-        .catch((error) => {
-          userInfoDiv.textContent = `Ошибка: ${error.message}`;
-          console.error("Ошибка Google Auth:", error);
-        });
-    });
+    const userInfo = document.getElementById('user-info');
+    const dbSection = document.getElementById('db-section');
+    const mainMenu = document.getElementById('main-menu');
+    const emailForm = document.getElementById('email-form');
+    const submitBtn = document.getElementById('submit-btn');
+    const cardTitle = document.getElementById('card-title');
+    const notesContainer = document.getElementById('notes-container');
+    const logoutBtn = document.getElementById('logout-btn');
 
-    dbWriteBtn.addEventListener("click", () => {
-      const user = auth.currentUser;
-      if (user && dbInput.value.trim() !== "") {
-        set(ref(db, 'something/' + user.uid), {
-          message: dbInput.value,
-          updatedAt: Date.now()
-        }).then(() => {
-          dbInput.value = "";
-        }).catch(err => console.error("Ошибка записи:", err));
+    let isRegisterMode = false;
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        userInfo.textContent = `Привет, ${user.email || user.displayName}!`;
+        dbSection.style.display = "block";
+        mainMenu.style.display = "none";
+        emailForm.style.display = "none";
+        logoutBtn.style.display = "block";
+        loadNotes(user.uid);
+        setupNotifications(user.uid);
+      } else {
+        userInfo.textContent = "Пожалуйста, авторизуйтесь";
+        dbSection.style.display = "none";
+        mainMenu.style.display = "block";
+        emailForm.style.display = "none";
+        logoutBtn.style.display = "none";
+        cardTitle.textContent = "Вход в приложение";
       }
     });
-    // Авторизация через GitHub
-    document.getElementById('github-btn').addEventListener('click', () => {
-      const provider = new GithubAuthProvider();
-      signInWithPopup(auth, provider)
-        .then((result) => {
-          const user = result.user;
-          userInfoDiv.textContent = `Привет, ${user.displayName || user.email} (GitHub)!`;
-          console.log("Успешный вход:", user);
-        })
-        .catch((error) => {
-          userInfoDiv.textContent = `Ошибка: ${error.message}`;
-          console.error("Ошибка GitHub Auth:", error);
-        });
+
+    function setupNotifications(uid) {
+      Notification.requestPermission().then((perm) => {
+        if (perm === 'granted') {
+          getToken(messaging, { vapidKey: 'BGq3h1lA-3WU1q2rkmuOC7nKzsz3sXTHzoQOuanOYsEFzImVdpp9Batqx1tJbZ-t5PpvRYpSkBTMvkxkQ_P058U' })
+            .then(token => {
+              if (token) push(ref(db, `tokens/${uid}`), token);
+            }).catch(err => console.error("Ошибка FCM:", err));
+        }
+      });
+    }
+
+    document.getElementById('show-login-btn').addEventListener('click', () => {
+      isRegisterMode = false;
+      cardTitle.textContent = "Вход по почте";
+      submitBtn.textContent = "Войти";
+      mainMenu.style.display = "none";
+      emailForm.style.display = "block";
     });
+
+    document.getElementById('show-reg-btn').addEventListener('click', () => {
+      isRegisterMode = true;
+      cardTitle.textContent = "Регистрация";
+      submitBtn.textContent = "Зарегистрироваться";
+      mainMenu.style.display = "none";
+      emailForm.style.display = "block";
+    });
+
+    document.getElementById('back-btn').addEventListener('click', () => {
+      cardTitle.textContent = "Вход в приложение";
+      mainMenu.style.display = "block";
+      emailForm.style.display = "none";
+    });
+
+    submitBtn.addEventListener('click', () => {
+      const email = document.getElementById('email-input').value;
+      const pass = document.getElementById('password-input').value;
+      if (isRegisterMode) {
+        createUserWithEmailAndPassword(auth, email, pass).catch(err => alert(err.message));
+      } else {
+        signInWithEmailAndPassword(auth, email, pass).catch(err => alert(err.message));
+      }
+    });
+
+    function loadNotes(uid) {
+      onValue(ref(db, `notes/${uid}`), (snapshot) => {
+        notesContainer.innerHTML = "";
+        const data = snapshot.val();
+        if (data) {
+          Object.values(data).reverse().forEach(note => {
+            const div = document.createElement('div');
+            div.className = "note";
+            div.innerHTML = `<p>${note.message}</p><small>${new Date(note.updatedAt).toLocaleTimeString()}</small>`;
+            notesContainer.appendChild(div);
+          });
+        }
+      });
+    }
+
+    document.getElementById("db-write-btn").addEventListener("click", () => {
+      const user = auth.currentUser;
+      if (user && document.getElementById('db-input').value.trim() !== "") {
+        push(ref(db, `notes/${user.uid}`), {
+          message: document.getElementById('db-input').value,
+          updatedAt: Date.now()
+        }).then(() => document.getElementById('db-input').value = "");
+      }
+    });
+
+    document.getElementById('google-btn').addEventListener('click', () => signInWithPopup(auth, new GoogleAuthProvider()));
+    document.getElementById('github-btn').addEventListener('click', () => signInWithPopup(auth, new GithubAuthProvider()));
+    logoutBtn.addEventListener('click', () => signOut(auth));
   </script>
 </body>
 </html>
